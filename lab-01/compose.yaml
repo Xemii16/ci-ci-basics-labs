@@ -6,7 +6,7 @@ services:
     ports:
       - "127.0.0.1:8080:8080"
     environment:
-      DATABASE_URL: postgresql://visits:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@db:5432/visits
+      DATABASE_URL: postgresql://visits:${POSTGRES_PASSWORD}@db:5432/visits
     depends_on:
       db:
         condition: service_healthy
@@ -15,7 +15,7 @@ services:
     environment:
       POSTGRES_DB: visits
       POSTGRES_USER: visits
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
     volumes: [pgdata:/var/lib/postgresql/data]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U visits -d visits"]
