@@ -16,8 +16,7 @@ services:
       POSTGRES_DB: visits
       POSTGRES_USER: visits
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
-    volumes:
-      - pgdata:/var/lib/postgresql/data
+    volumes: [pgdata:/var/lib/postgresql/data]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U visits -d visits"]
       interval: 3s
