@@ -41,7 +41,7 @@ jobs:
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
-        
+
       - name: Lowercase repository owner
         id: meta
         run: echo "owner=${GITHUB_REPOSITORY_OWNER,,}" >> "$GITHUB_OUTPUT"
@@ -51,5 +51,6 @@ jobs:
         with:
           context: ./lab-02
           file: ./lab-02/Dockerfile
+          push: true
           tags: |
             ghcr.io/${{ steps.meta.outputs.owner }}/lab-02:latest
