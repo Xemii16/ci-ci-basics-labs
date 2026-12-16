@@ -1,0 +1,1 @@
+Cold run of test job (where Python install dependencies) is 10s (4s install dependencies). Warn run is 12s, but the install dependecies is 3s. When we will install large dependencies, the difference will be much bigger (uncache is faster that downloading in scale)
