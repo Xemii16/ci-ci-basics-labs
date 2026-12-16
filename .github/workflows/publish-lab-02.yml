@@ -23,7 +23,7 @@ jobs:
           pip install -r requirements.txt -r requirements-dev.txt
 
       - name: Run pytest
-        run: pytest tests -q
+        run: python -m pytest tests -q
 
   build-push:
     needs: test
