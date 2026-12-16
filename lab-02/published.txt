@@ -1,0 +1,1 @@
+ghcr.io/xemii16/lab-02@sha256:678f0df2dda7b4c94e4ecbcd0169f7274d3b495d8778dbe87fde9e1ba19ee19b
