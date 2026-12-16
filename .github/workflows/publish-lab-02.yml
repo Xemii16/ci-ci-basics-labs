@@ -55,7 +55,7 @@ jobs:
           context: ./lab-02
           file: ./lab-02/Dockerfile
           push: true
-
+          provenance: false
           labels: org.opencontainers.image.revision=${{ github.sha }}
           tags: |
             ghcr.io/${{ steps.meta.outputs.owner }}/lab-02:v1
