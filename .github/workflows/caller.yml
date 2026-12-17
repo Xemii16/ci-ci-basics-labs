@@ -1,0 +1,22 @@
+name: Lab 3 caller
+
+on:
+  push:
+    branches: ["lab-03/**", ".github/workflows/lab-03.yml", ".github/actions/**"]
+  pull_request:
+    branches: [main]
+
+jobs:
+  build-and-test:
+    uses: ./.github/workflows/_build-and-test.yml
+    with:
+      python-version: "3.12"
+      image-name: lab-03
+
+  after-build:
+    needs: build-and-test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Use output from reusable workflow
+        run: |
+          echo "Received output: ${{ needs.build-and-test.outputs.image-digest }}"
