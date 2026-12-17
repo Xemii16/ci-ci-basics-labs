@@ -27,7 +27,7 @@ jobs:
           directory: ./lab-03/
 
       - name: Run unit tests
-        run: python pytest lab-03/tests
+        run: python -m pytest lab-03/tests
 
   build:
     needs: test
