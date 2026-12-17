@@ -27,7 +27,8 @@ jobs:
           requirements-directory: lab-03
 
       - name: Run unit tests
-        run: python -m pytest lab-03/tests
+        working-directory: lab-03
+        run: python -m pytest tests
 
   build:
     needs: test
