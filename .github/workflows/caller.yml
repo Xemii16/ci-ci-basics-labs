@@ -12,6 +12,7 @@ jobs:
     with:
       python-version: "3.12"
       image-name: lab-03
+      requirements-directory: lab-03
 
   after-build:
     needs: build-and-test

@@ -9,6 +9,9 @@ on:
       image-name:
         type: string
         required: true
+      requirements-directory:
+        type: string
+        required: true
     outputs:
       image-id:
         value: ${{ jobs.build.outputs.image-id }}
@@ -29,6 +32,15 @@ jobs:
       - name: Run unit tests
         working-directory: lab-03
         run: python -m pytest tests
+
+      - name: Cache pip packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/pip
+          key: ${{ runner.os }}-pip-${{ inputs.python-version }}-${{ hashFiles(format('{0}/requirements*.txt', inputs.requirements-directory)) }}
+          restore-keys: |
+            ${{ runner.os }}-pip-${{ inputs.python-version }}-
+            ${{ runner.os }}-pip-
 
   build:
     needs: test
