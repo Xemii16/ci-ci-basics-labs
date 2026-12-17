@@ -19,4 +19,4 @@ jobs:
     steps:
       - name: Use output from reusable workflow
         run: |
-          echo "Received output: ${{ needs.build-and-test.outputs.image-digest }}"
+          echo "Received output: ${{ needs.build-and-test.outputs.image-id }}"

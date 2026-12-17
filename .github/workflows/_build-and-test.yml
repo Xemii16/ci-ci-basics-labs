@@ -10,8 +10,8 @@ on:
         type: string
         required: true
     outputs:
-      image-digest:
-        value: ${{ jobs.build.outputs.digest }}
+      image-id:
+        value: ${{ jobs.build.outputs.image-id }}
 
 jobs:
   test:
@@ -34,7 +34,7 @@ jobs:
     needs: test
     runs-on: ubuntu-latest
     outputs:
-      digest: ${{ steps.docker-build.outputs.digest }}
+      image-id: ${{ steps.docker-build.outputs.imageid }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -50,5 +50,6 @@ jobs:
           file: ./lab-03/Dockerfile
           tags: ${{ inputs.image-name }}:${{ github.sha }}
           push: false
+          load: true
           cache-from: type=gha
           cache-to: type=gha,mode=max
