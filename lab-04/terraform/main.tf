@@ -41,7 +41,7 @@ resource "docker_container" "db" {
   }
 
   networks_advanced {
-    name = docker_network.application_network.name
+    name = docker_network.network.name
   }
 
   env = [
@@ -66,7 +66,7 @@ resource "docker_container" "web-application" {
   }
 
   networks_advanced {
-    name = docker_network.application_network.name
+    name = docker_network.network.name
   }
 }
 
@@ -86,6 +86,6 @@ resource "docker_container" "proxy" {
   }
 
   networks_advanced {
-    name = docker_network.application_network.name
+    name = docker_network.network.name
   }
 }
