@@ -12,3 +12,8 @@ variable "port" {
     type = number
     default = 8080
 }
+
+variable "public_url" {
+  type    = string
+  default = ""
+}
