@@ -81,8 +81,10 @@ resource "docker_container" "proxy" {
   }
 
   upload {
-    file    = "/etc/nginx/conf.d/default.conf"
-    content = file("${path.module}/nginx.conf.tftpl")
+    file = "/etc/nginx/nginx.conf"
+    content = templatefile("${path.module}/nginx.conf.tftpl", {
+      backends = docker_container.web-application[*].name
+    })
   }
 
   networks_advanced {
