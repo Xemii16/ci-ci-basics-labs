@@ -1,3 +1,3 @@
 output "url" {
-  value = "http://localhost:${var.port}"
+  value = "http://${var.bind_ip}:${var.port}"
 }
