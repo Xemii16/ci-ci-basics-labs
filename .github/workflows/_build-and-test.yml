@@ -1,0 +1,67 @@
+name: Build and Test
+
+on:
+  workflow_call:
+    inputs:
+      python-version:
+        type: string
+        required: true
+      image-name:
+        type: string
+        required: true
+      requirements-directory:
+        type: string
+        required: true
+    outputs:
+      image-id:
+        value: ${{ jobs.build.outputs.image-id }}
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: ./.github/actions/setup-python-environment
+        with:
+          python-version: ${{ inputs.python-version }}
+          requirements-directory: lab-03
+
+      - name: Run unit tests
+        working-directory: lab-03
+        run: python -m pytest tests
+
+      - name: Cache pip packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/pip
+          key: ${{ runner.os }}-pip-${{ inputs.python-version }}-${{ hashFiles(format('{0}/requirements*.txt', inputs.requirements-directory)) }}
+          restore-keys: |
+            ${{ runner.os }}-pip-${{ inputs.python-version }}-
+            ${{ runner.os }}-pip-
+
+  build:
+    needs: test
+    runs-on: ubuntu-latest
+    outputs:
+      image-id: ${{ steps.docker-build.outputs.imageid }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build Docker image
+        id: docker-build
+        uses: docker/build-push-action@v6
+        with:
+          context: ./lab-03
+          file: ./lab-03/Dockerfile
+          tags: ${{ inputs.image-name }}:${{ github.sha }}
+          push: false
+          load: true
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
