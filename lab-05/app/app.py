@@ -106,7 +106,7 @@ def handle_exception(e):
 
 @app.get("/metrics")
 def metrics():
-    return Response(content=generate_latest(), media_type=CONTENT_TYPE_LATEST)
+    return Response(generate_latest(), mimetype=CONTENT_TYPE_LATEST)
 # ── what the environment decides ─────────────────────────────────────────────
 # The name of the environment. Deliberately NOT part of the configuration hash
 # below: a name is not a configuration. Two environments that differ only by
