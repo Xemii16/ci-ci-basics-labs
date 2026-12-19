@@ -54,6 +54,7 @@ resource "docker_container" "web-application" {
     name = docker_network.private.name
   }
 }
+
 resource "docker_container" "proxy" {
   name  = "${var.environment_name}-proxy"
   image = docker_image.nginx.image_id
@@ -71,5 +72,11 @@ resource "docker_container" "proxy" {
 
   networks_advanced {
     name = docker_network.private.name
+  }
+
+  lifecycle {
+    replace_triggered_by = [
+      docker_container.web-application
+    ]
   }
 }
