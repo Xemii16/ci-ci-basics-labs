@@ -22,13 +22,93 @@ import hashlib
 import json
 import os
 import socket
+import sys
 import time
 from pathlib import Path
+import uuid
 
-from flask import Flask, jsonify, request
+from flask import Flask, Response, g, jsonify, request
+from prometheus_client import Counter, Histogram, generate_latest, CONTENT_TYPE_LATEST
+from werkzeug.exceptions import HTTPException
 
 app = Flask(__name__)
 
+REQUEST_COUNT = Counter(
+    "app_requests_total",
+    "Total HTTP requests",
+    ["route", "status"],
+)
+
+ERROR_COUNT = Counter(
+    "app_errors_total",
+    "Total 5xx HTTP errors",
+    ["route"],
+)
+
+REQUEST_LATENCY = Histogram(
+    "app_request_seconds",
+    "Request latency in seconds",
+    ["route"],
+    buckets=(0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1.0, 2.5),
+)
+
+@app.before_request
+def start_timer():
+    request._start_time = time.perf_counter()
+
+@app.after_request
+def record_metrics(response):
+    # Skip /metrics itself so scrapes don't pollute traffic metrics
+    if request.path == "/metrics":
+        return response
+
+    # Use matched route pattern (e.g. /cats), not request.path, to keep labels bounded
+    route = request.url_rule.rule if request.url_rule else "unmatched"
+    duration = time.perf_counter() - getattr(request, "_start_time", time.perf_counter())
+
+    REQUEST_COUNT.labels(route=route, status=str(response.status_code)).inc()
+    REQUEST_LATENCY.labels(route=route).observe(duration)
+
+    if response.status_code >= 500:
+        ERROR_COUNT.labels(route=route).inc()
+
+    return response
+
+def log_json(level: str, message: str, **extra):
+    payload = {
+        "level": level,
+        "message": message,
+        "request_id": getattr(g, "request_id", None),
+        **extra,
+    }
+    print(json.dumps(payload), file=sys.stdout, flush=True)
+
+@app.before_request
+def attach_request_id():
+    g.request_id = request.headers.get("X-Request-ID") or str(uuid.uuid4())
+    log_json("INFO", "request started", method=request.method, path=request.path)
+
+@app.after_request
+def finish_request(response):
+    response.headers["X-Request-ID"] = g.request_id
+    log_json("INFO", "request finished", status=response.status_code)
+    return response
+
+@app.route("/error500")
+def error500():
+    raise RuntimeError("intentional 500 test")
+
+@app.errorhandler(Exception)
+def handle_exception(e):
+    if isinstance(e, HTTPException):
+        return e
+
+    log_json("ERROR", "unhandled exception", error=str(e))
+    return {"error": "internal server error"}, 500
+
+@app.get("/metrics")
+def metrics():
+    return Response(content=generate_latest(), media_type=CONTENT_TYPE_LATEST)
 # ── what the environment decides ─────────────────────────────────────────────
 # The name of the environment. Deliberately NOT part of the configuration hash
 # below: a name is not a configuration. Two environments that differ only by
