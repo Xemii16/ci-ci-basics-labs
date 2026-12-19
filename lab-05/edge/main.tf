@@ -17,6 +17,11 @@ resource "docker_container" "edge" {
     ip = var.bind_ip
   }
 
+  upload {
+    file = "/etc/nginx/conf.d/default.conf"
+    content = file("${path.module}/nginx.conf")
+  }
+
   networks_advanced {
     name = docker_network.edge.name
   }
