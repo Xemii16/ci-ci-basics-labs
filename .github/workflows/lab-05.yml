@@ -124,6 +124,8 @@ jobs:
           if [ -n "$ids" ]; then
             docker rm -f $ids
           fi
+          docker volume rm -f integration-pgdata
+          docker volume rm -f prod-pgdata
       - run: terraform apply -auto-approve -no-color
         if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'apply')
   integration:
