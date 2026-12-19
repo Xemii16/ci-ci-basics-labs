@@ -17,6 +17,10 @@ on:
         description: "clear space"
         type: boolean
         default: false
+        
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
 
 permissions:
   contents: read
@@ -132,6 +136,7 @@ jobs:
       TF_VAR_cat_greeting: ${{ vars.CAT_GREETING }}
     environment:
       name: integration
+      url: https://grizik.tech/${{ github.repository_owner }}/integration/
     defaults:
       run:
         working-directory: lab-05/envs/integration
@@ -173,6 +178,7 @@ jobs:
       TF_VAR_cat_greeting: ${{ vars.CAT_GREETING }}
     environment:
       name: prod
+      url: https://grizik.tech/${{ github.repository_owner }}/prod/
     defaults:
       run:
         working-directory: lab-05/envs/prod
