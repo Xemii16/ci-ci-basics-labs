@@ -126,6 +126,8 @@ jobs:
           fi
           docker volume rm -f integration-pgdata
           docker volume rm -f prod-pgdata
+          docker network rm integration-application-network || true
+          docker network rm prod-application-network || true
       - run: terraform apply -auto-approve -no-color
         if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'apply')
   integration:
