@@ -1,0 +1,214 @@
+name: lab 5
+
+on:
+  push:
+    branches: [main]
+    paths: ["lab-05/**", ".github/workflows/lab-05.yml"]
+  pull_request:
+    paths: ["lab-05/**", ".github/workflows/lab-05.yml"]
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "apply"
+        type: choice
+        options: [apply, plan]
+        default: apply
+      reset:
+        description: "clear space"
+        type: boolean
+        default: false
+        
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+        digest: ${{ steps.build_docker_image.outputs.digest }}
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.repository_owner }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Lowercase repository owner
+        id: meta
+        run: echo "owner=${GITHUB_REPOSITORY_OWNER,,}" >> "$GITHUB_OUTPUT"
+
+      - name: Build Docker image
+        id: build_docker_image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./lab-05/app
+          file: ./lab-05/app/Dockerfile
+          push: true
+          build-args: GIT_SHA=${{ github.sha }}
+          labels: org.opencontainers.image.revision=${{ github.sha }}
+          tags: |
+            ghcr.io/${{ steps.meta.outputs.owner }}/lab-05:latest
+            ghcr.io/${{ steps.meta.outputs.owner }}/lab-05:${{ github.sha }}
+  resolve:
+    runs-on: ubuntu-latest
+    permissions:
+        packages: read
+    needs: build
+    outputs:
+      image_ref: ${{ steps.resolve.outputs.image_ref }}
+    steps:
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.repository_owner }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Lowercase repository owner
+        id: meta
+        run: echo "owner=${GITHUB_REPOSITORY_OWNER,,}" >> "$GITHUB_OUTPUT"
+      - name: Resolve the image reference
+        id: resolve
+        run: |
+          TAG="ghcr.io/${{ steps.meta.outputs.owner }}/lab-05:${{ github.sha }}"
+          DIGEST=$(docker buildx imagetools inspect "$TAG" --format '{{json .Manifest}}' | jq -r '.digest')
+          echo "image_ref=ghcr.io/${{ steps.meta.outputs.owner }}/lab-05@${DIGEST}" >> "$GITHUB_OUTPUT"
+  edge:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: lab-05/edge
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.9.8"
+          terraform_wrapper: false
+      - name: Certification
+        id: cert
+        uses: kse-ci-cd-basics-course/catshop-grader/catshop-cert@v1
+        with: { signer: https://grizik.tech }
+      - name: State
+        id: state
+        uses: kse-ci-cd-basics-course/catshop-grader/catshop-state@v1
+        with:
+          login: ${{ steps.cert.outputs.login }}
+          state_name: lab-05-edge
+      - name: Terraform Init
+        run: |
+          terraform init -no-color -reconfigure \
+            -backend-config="address=${{ steps.state.outputs.address }}" \
+            -backend-config="lock_address=${{ steps.state.outputs.lock_address }}" \
+            -backend-config="unlock_address=${{ steps.state.outputs.lock_address }}"
+      - run: terraform plan -no-color
+        if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'plan')
+      - name: Clear space
+        if: github.event_name == 'workflow_dispatch' && inputs.reset
+        run: |
+          ids=$(docker ps -aq)
+          if [ -n "$ids" ]; then
+            docker rm -f $ids
+          fi
+      - run: terraform apply -auto-approve -no-color
+        if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'apply')
+  integration:
+    needs: [edge, resolve]
+    runs-on: ubuntu-latest
+    env:
+      TF_VAR_image_digest: ${{ needs.resolve.outputs.image_ref }}
+      TF_VAR_app_secret: ${{ secrets.APP_SECRET }}
+      TF_VAR_db_password: ${{ secrets.DB_PASSWORD }}
+      TF_VAR_cat_greeting: ${{ vars.CAT_GREETING }}
+    environment:
+      name: integration
+      url: https://grizik.tech/${{ github.repository_owner }}/integration/
+    defaults:
+      run:
+        working-directory: lab-05/envs/integration
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.9.8"
+          terraform_wrapper: false
+      - name: Certification
+        id: cert
+        uses: kse-ci-cd-basics-course/catshop-grader/catshop-cert@v1
+        with: { signer: https://grizik.tech }
+      - name: State
+        id: state
+        uses: kse-ci-cd-basics-course/catshop-grader/catshop-state@v1
+        with:
+          login: ${{ steps.cert.outputs.login }}
+          state_name: lab-05-integration
+      - name: Terraform Init
+        run: |
+          terraform init -no-color -reconfigure \
+            -backend-config="address=${{ steps.state.outputs.address }}" \
+            -backend-config="lock_address=${{ steps.state.outputs.lock_address }}" \
+            -backend-config="unlock_address=${{ steps.state.outputs.lock_address }}"
+      - run: terraform plan -no-color
+        if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'plan')
+      - run: terraform apply -auto-approve -no-color
+        if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'apply')
+  prod:
+    needs: [integration, resolve]
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    env:
+      TF_VAR_image_digest: ${{ needs.resolve.outputs.image_ref }}
+      TF_VAR_app_secret: ${{ secrets.APP_SECRET }}
+      TF_VAR_db_password: ${{ secrets.DB_PASSWORD }}
+      TF_VAR_cat_greeting: ${{ vars.CAT_GREETING }}
+    environment:
+      name: prod
+      url: https://grizik.tech/${{ github.repository_owner }}/prod/
+    defaults:
+      run:
+        working-directory: lab-05/envs/prod
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.9.8"
+          terraform_wrapper: false
+      - name: Certification
+        id: cert
+        uses: kse-ci-cd-basics-course/catshop-grader/catshop-cert@v1
+        with: { signer: https://grizik.tech }
+      - name: State
+        id: state
+        uses: kse-ci-cd-basics-course/catshop-grader/catshop-state@v1
+        with:
+          login: ${{ steps.cert.outputs.login }}
+          state_name: lab-05-prod
+      - name: Terraform Init
+        run: |
+          terraform init -no-color -reconfigure \
+            -backend-config="address=${{ steps.state.outputs.address }}" \
+            -backend-config="lock_address=${{ steps.state.outputs.lock_address }}" \
+            -backend-config="unlock_address=${{ steps.state.outputs.lock_address }}"
+      - run: terraform plan -no-color
+        if: github.event_name == 'workflow_dispatch' && inputs.mode == 'plan'
+      - run: terraform apply -auto-approve -no-color
+        if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'apply')
+      
+      
+    

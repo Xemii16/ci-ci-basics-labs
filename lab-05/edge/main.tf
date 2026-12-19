@@ -1,0 +1,23 @@
+resource "docker_network" "edge" {
+  name = "lab-05-edge"
+}
+
+resource "docker_image" "nginx" {
+    name = "nginx:1.27-alpine"
+    keep_locally = true
+}
+
+resource "docker_container" "edge" {
+  name  = "lab-05-edge"
+  image = docker_image.nginx.image_id
+
+  ports {
+    internal = 80
+    external = var.port
+    ip = var.bind_ip
+  }
+
+  networks_advanced {
+    name = docker_network.edge.name
+  }
+}
