@@ -211,8 +211,6 @@ jobs:
             -backend-config="unlock_address=${{ steps.state.outputs.lock_address }}"
       - run: terraform plan -no-color
         if: github.event_name == 'workflow_dispatch' && inputs.mode == 'plan'
-      - name: Forget stale volume from prod state
-        run: terraform state rm module.stack.docker_volume.pgdata
       - run: terraform apply -auto-approve -no-color
         if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'apply')
       
