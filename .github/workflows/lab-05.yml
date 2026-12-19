@@ -127,6 +127,9 @@ jobs:
     runs-on: ubuntu-latest
     env:
       TF_VAR_image_digest: ${{ needs.resolve.outputs.image_ref }}
+      TF_VAR_app_secret: ${{ secrets.APP_SECRET }}
+      TF_VAR_db_password: ${{ secrets.DB_PASSWORD }}
+      TF_VAR_cat_greeting: ${{ vars.CAT_GREETING }}
     environment:
       name: integration
     defaults:
@@ -165,6 +168,9 @@ jobs:
     runs-on: ubuntu-latest
     env:
       TF_VAR_image_digest: ${{ needs.resolve.outputs.image_ref }}
+      TF_VAR_app_secret: ${{ secrets.APP_SECRET }}
+      TF_VAR_db_password: ${{ secrets.DB_PASSWORD }}
+      TF_VAR_cat_greeting: ${{ vars.CAT_GREETING }}
     environment:
       name: prod
     defaults:
