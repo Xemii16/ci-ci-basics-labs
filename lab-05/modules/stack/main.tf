@@ -37,11 +37,11 @@ resource "docker_image" "nginx" {
 
 resource "docker_container" "web-application" {
   count = 2
-  name  = "${var.env_name}-web-application-${count.index}"
+  name  = "${var.environment_name}-web-application-${count.index}"
   image = var.image_digest
 
   env = [
-    "APP_ENV=${var.env_name}",
+    "APP_ENV=${var.environment_name}",
     "LOG_LEVEL=${var.log_level}",
     "CAT_GREETING=${var.cat_greeting}",
     "CATS_PER_PAGE=${var.cats_per_page}",
