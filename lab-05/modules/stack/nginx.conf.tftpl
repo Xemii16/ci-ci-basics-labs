@@ -15,11 +15,26 @@ http {
             return 200 "ok\n";
         }
 
+        location = /metrics {
+            return 403;
+        }
+
+        %{ for idx, name in backends ~}
+        location = /metrics/${idx} {
+            if ($http_x_forwarded_for != "") {
+                return 403;
+            }
+            proxy_pass http://${name}:8080/metrics;
+            proxy_set_header Host $host;
+            proxy_set_header X-Real-IP $remote_addr;
+        }
+        %{ endfor ~}
+
         location / {
             proxy_pass http://web_backend;
             proxy_connect_timeout 1s;
             proxy_next_upstream error timeout http_502 http_503 http_504;
-            proxy_set_header Host $host;    
+            proxy_set_header Host $host;
             proxy_set_header X-Real-IP $remote_addr;
         }
     }
