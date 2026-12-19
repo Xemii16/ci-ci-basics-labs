@@ -102,9 +102,7 @@ def error500():
 def handle_exception(e):
     if isinstance(e, HTTPException):
         return e
-
-    log_json("ERROR", "unhandled exception", error=str(e))
-    return {"error": "internal server error"}, 500
+    return jsonify(error="internal server error"), 500
 
 @app.get("/metrics")
 def metrics():
