@@ -1,6 +1,6 @@
 module "stack" {
   source = "../../modules/stack"
-  environment_name = "prod"
+  environment_name = "integration"
   edge_network_name = var.edge_network_name
   image_digest = var.image_digest
   db_password = var.db_password
