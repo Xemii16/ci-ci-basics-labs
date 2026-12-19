@@ -20,16 +20,23 @@ Do not change this file in lab 5. Lab 6 changes it, and that is lab 6.
 """
 import hashlib
 import json
+import logging
 import os
 import socket
 import sys
 import time
-from pathlib import Path
 import uuid
+from pathlib import Path
 
+import flask.cli
 from flask import Flask, Response, g, jsonify, request
-from prometheus_client import Counter, Histogram, generate_latest, CONTENT_TYPE_LATEST
+from prometheus_client import CONTENT_TYPE_LATEST, Counter, Histogram, generate_latest
 from werkzeug.exceptions import HTTPException
+
+# Silence Werkzeug's plain-text access logs and Flask's startup banner so every
+# line written to stdout is JSON.
+logging.getLogger("werkzeug").disabled = True
+flask.cli.show_server_banner = lambda *args, **kwargs: None
 
 app = Flask(__name__)
 
@@ -52,9 +59,11 @@ REQUEST_LATENCY = Histogram(
     buckets=(0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1.0, 2.5),
 )
 
+
 @app.before_request
 def start_timer():
     request._start_time = time.perf_counter()
+
 
 @app.after_request
 def record_metrics(response):
@@ -74,19 +83,22 @@ def record_metrics(response):
 
     return response
 
+
 def log_json(level: str, message: str, **extra):
     payload = {
         "level": level,
         "message": message,
-        "request_id": getattr(g, "request_id", None),
+        "request_id": getattr(g, "request_id", None) if flask.has_app_context() else None,
         **extra,
     }
     print(json.dumps(payload), file=sys.stdout, flush=True)
+
 
 @app.before_request
 def attach_request_id():
     g.request_id = request.headers.get("X-Request-ID") or str(uuid.uuid4())
     log_json("INFO", "request started", method=request.method, path=request.path)
+
 
 @app.after_request
 def finish_request(response):
@@ -94,9 +106,11 @@ def finish_request(response):
     log_json("INFO", "request finished", status=response.status_code)
     return response
 
+
 @app.route("/error500")
 def error500():
     raise RuntimeError("intentional 500 test")
+
 
 @app.errorhandler(Exception)
 def handle_exception(e):
@@ -104,9 +118,12 @@ def handle_exception(e):
         return e
     return jsonify(error="internal server error"), 500
 
+
 @app.get("/metrics")
 def metrics():
     return Response(generate_latest(), mimetype=CONTENT_TYPE_LATEST)
+
+
 # ── what the environment decides ─────────────────────────────────────────────
 # The name of the environment. Deliberately NOT part of the configuration hash
 # below: a name is not a configuration. Two environments that differ only by
@@ -196,12 +213,18 @@ def init_db():
                     "CREATE TABLE IF NOT EXISTS visits ("
                     "  id serial PRIMARY KEY, at timestamptz DEFAULT now())"
                 )
-            print(f"db ready after {attempt} attempt(s)", flush=True)
+            log_json("INFO", "db ready", attempt=attempt)
             return True
         except Exception as exc:  # noqa: BLE001 — any driver error means "not yet"
-            print(f"db not ready ({attempt}/{DB_RETRIES}): {exc}", flush=True)
+            log_json(
+                "WARNING",
+                "db not ready",
+                attempt=attempt,
+                retries=DB_RETRIES,
+                error=str(exc),
+            )
             time.sleep(1)
-    print("giving up on the database — /visits will answer 503", flush=True)
+    log_json("ERROR", "giving up on the database — /visits will answer 503")
     return False
 
 
@@ -299,10 +322,13 @@ if __name__ == "__main__":
     if DATABASE_URL:
         init_db()
     port = int(os.environ.get("PORT", "8080"))
-    print(
-        f"catshop up on {port} env={APP_ENV} config={config_hash()} "
-        f"store={'postgres' if DATABASE_URL else COUNTER_FILE}",
-        flush=True,
+    log_json(
+        "INFO",
+        "catshop starting",
+        port=port,
+        env=APP_ENV,
+        config=config_hash(),
+        store="postgres" if DATABASE_URL else str(COUNTER_FILE),
     )
     # Threaded, single process. One process is why a counter in memory is a
     # counter, which matters the moment lab 6 adds one.
